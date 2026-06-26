@@ -150,7 +150,18 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
     }
 
     case Permission.AssetDelete: {
-      return await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isOwner = await access.asset.checkOwnerAccess(
+        auth.user.id,
+        ids,
+        auth.session?.hasElevatedPermission,
+      );
+
+      const isEditor = await access.asset.checkAlbumEditorAccess(
+        auth.user.id,
+        setDifference(ids, isOwner),
+      );
+
+      return setUnion(isOwner, isEditor);
     }
 
     case Permission.AssetCopy: {
