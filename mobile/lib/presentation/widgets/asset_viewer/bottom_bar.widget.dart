@@ -14,6 +14,9 @@ import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.da
 import 'package:immich_mobile/providers/routes.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/widgets/asset_viewer/video_controls.dart';
+import 'package:immich_mobile/providers/album/current_album.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
+import 'package:immich_mobile/domain/models/album/album.model.dart';
 
 class ViewerBottomBar extends ConsumerWidget {
   const ViewerBottomBar({super.key});
@@ -27,6 +30,7 @@ class ViewerBottomBar extends ConsumerWidget {
 
     final isReadonlyModeEnabled = ref.watch(readonlyModeProvider);
     final user = ref.watch(currentUserProvider);
+    final album = ref.watch(currentAlbumProvider);
     final isOwner = asset is RemoteAsset && asset.ownerId == user?.id;
     final showingDetails = ref.watch(assetViewerProvider.select((s) => s.showingDetails));
     final isInLockedView = ref.watch(inLockedViewProvider);
@@ -41,14 +45,37 @@ class ViewerBottomBar extends ConsumerWidget {
         if (asset.type == AssetType.image) const EditImageActionButton(),
         if (asset.hasRemote) AddActionButton(originalTheme: originalTheme),
 
-        if (isOwner) ...[
-          asset.isLocalOnly
-              ? const DeleteLocalActionButton(source: ActionSource.viewer)
-              : const DeleteActionButton(source: ActionSource.viewer, showConfirmation: true),
-        ],
+        FutureBuilder<bool>(
+          future: () async {
+            if (album == null || !album.isRemote || user == null) {
+              return false;
+            }
+
+            final role = await ref
+              .read(remoteAlbumServiceProvider)
+              .getUserRole(album.remoteId!, user.id);
+
+            return role == AlbumUserRole.editor;
+          }(),
+          builder: (context, snapshot) {
+            final canDelete = isOwner || (snapshot.data ?? false);
+
+            if (!canDelete) {
+              return const SizedBox.shrink();
+            }
+
+            return asset.isLocalOnly
+              ? const DeleteLocalActionButton(
+                  source: ActionSource.viewer,
+                )
+              : const DeleteActionButton(
+                  source: ActionSource.viewer,
+                  showConfirmation: true,
+                );
+          },
+        ),
       ],
     ];
-
     return AnimatedSwitcher(
       duration: Durations.short4,
       child: showingDetails

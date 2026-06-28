@@ -82,10 +82,25 @@
   }: Props = $props();
 
   const isOwner = $derived($user && asset.ownerId === $user?.id);
+
   const isAlbumOwner = $derived($user && album?.ownerId === $user?.id);
   const isLocked = $derived(asset.visibility === AssetVisibility.Locked);
   const smartSearchEnabled = $derived(featureFlagsManager.value.smartSearch);
+  const isAlbumEditor = $derived(
+    !!($user && album?.albumUsers.some((albumUser) => albumUser.user.id === $user.id && albumUser.role === 'editor')),
+  );
 
+  const canDelete = $derived(isOwner || isAlbumEditor);
+  $effect(() => {
+    console.log('DELETE DEBUG', {
+      isOwner: !!isOwner,
+      isAlbumEditor: !!isAlbumEditor,
+      canDelete: !!canDelete,
+      album,
+      albumUsers: album?.albumUsers,
+      user: $user,
+    });
+  });
   const { Cast } = $derived(getGlobalActions($t));
 
   const Close: ActionItem = $derived({
@@ -142,7 +157,7 @@
 
     <ActionButton action={Actions.Edit} />
 
-    {#if isOwner}
+    {#if canDelete}
       <DeleteAction {asset} {onAction} {preAction} {onUndoDelete} />
     {/if}
 
